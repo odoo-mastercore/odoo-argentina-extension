@@ -7,7 +7,7 @@
 ###############################################################################
 {
      'name': 'Argentina - dolarapi.com MEP/BNA Currency Rate',
-     'version': '17.0.1.2',
+     'version': '17.0.1.3',
      'category': 'Accounting/Accounting',
      'sequence': 1,
      'summary': 'Actualización de Tasa Dolar MEP (bolsa) o BNA (oficial) Argentina',

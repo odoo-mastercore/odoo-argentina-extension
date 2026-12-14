@@ -60,6 +60,48 @@ class TestDolarApiProvider(TransactionCase):
         self.assertEqual(rates['ARS'], (1.0, fields.Date.context_today(company)))
         self.assertEqual(rates['USD'], (1.0 / 1404.5, fields.Date.context_today(company)))
 
+    def test_compute_currency_provider_preserves_dolarapi_on_company_creation(self):
+        ars_currency = self.env.ref('base.ARS')
+        clp_currency = self.env.ref('base.CLP')
+        argentine_country = self.env.ref('base.ar')
+        chilean_country = self.env.ref('base.cl')
+        argentine_company = self.env['res.company'].create({
+            'name': 'DolarAPI AR Preserved',
+            'country_id': argentine_country.id,
+            'currency_id': ars_currency.id,
+            'currency_provider': 'dolarapi_ar',
+        })
+        self.env['res.company'].create({
+            'name': 'Foreign Company Trigger',
+            'country_id': chilean_country.id,
+            'currency_id': clp_currency.id,
+        })
+        self.env['res.company']._compute_currency_provider()
+        self.assertEqual(argentine_company.currency_provider, 'dolarapi_ar')
+
+    def test_parse_dolarapi_multi_company(self):
+        ars_currency = self.env.ref('base.ARS')
+        usd_currency = self.env.ref('base.USD')
+        first_company = self.env['res.company'].create({
+            'name': 'DolarAPI AR First',
+            'currency_id': ars_currency.id,
+            'currency_provider': 'dolarapi_ar',
+        })
+        second_company = self.env['res.company'].create({
+            'name': 'DolarAPI AR Second',
+            'currency_id': ars_currency.id,
+            'currency_provider': 'dolarapi_ar',
+        })
+        self.env['ir.config_parameter'].sudo().set_param('dolarapi.com.data.source', 'mayorista')
+        with patch(
+            'odoo.addons.l10n_ar_currency_rate_dolarapi.models.res_company.requests.get',
+            return_value=DolarApiResponse(),
+        ) as mock_get:
+            parsed_rates = (first_company | second_company)._parse_dolarapi_ar_data(ars_currency | usd_currency)
+        mock_get.assert_called_once_with('https://dolarapi.com/v1/dolares/mayorista', timeout=20)
+        self.assertEqual(parsed_rates['ARS'], (1.0, fields.Date.context_today(first_company)))
+        self.assertEqual(parsed_rates['USD'], (1.0 / 1404.5, fields.Date.context_today(first_company)))
+
 
 class TestDolarApiPublicFetch(TransactionCase):
     """Tests del método público fetch_dolarapi_rate que consume cualquier módulo."""

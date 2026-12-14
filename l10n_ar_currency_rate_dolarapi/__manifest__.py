@@ -8,7 +8,7 @@
 ###############################################################################
 {
     'name': 'Argentina - Proveedor de Cotización DolarAPI *',
-    'version': '19.0.1.2.0',
+    'version': '19.0.1.3.0',
     'category': 'Accounting/Accounting',
     'sequence': 1,
     'summary': 'Argentina: proveedor de cotización usando dolarapi.com (oficial, mayorista o MEP).',
@@ -25,6 +25,7 @@ estándar de tipos de cambio de Odoo.
     'license': 'AGPL-3',
     'depends': [
         'currency_rate_live',
+        'l10n_ar_currency_update',
     ],
     'data': [
         'data/ir_config_parameter_data.xml',

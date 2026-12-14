@@ -24,6 +24,16 @@ class ResCompany(models.Model):
 
     _DOLARAPI_VALID_SOURCES = ('oficial', 'mayorista', 'bolsa')
 
+    @api.depends('country_id')
+    def _compute_currency_provider(self):
+        preserved_dolarapi_companies = self.env['res.company'].sudo().search([('currency_provider', '=', 'dolarapi_ar')])
+        super()._compute_currency_provider()
+        clobbered_companies = preserved_dolarapi_companies.filtered(
+            lambda company_record: company_record.currency_provider != 'dolarapi_ar' and company_record.country_id.code == 'AR'
+        )
+        if clobbered_companies:
+            clobbered_companies.currency_provider = 'dolarapi_ar'
+
     @api.model
     def fetch_dolarapi_rate(self, source='bolsa', timeout=20):
         """Consultador independiente de dolarapi.com.
@@ -114,10 +124,8 @@ class ResCompany(models.Model):
         the public consumer API and the currency_rate_live provider share the
         same request and validation logic.
         """
-        self.ensure_one()
-        today = fields.Date.context_today(self)
-
-        # Validate availability
+        reference_company = self[:1]
+        today_date = fields.Date.context_today(reference_company)
         available_currency_names = set(
             available_currencies.mapped('name')
             if hasattr(available_currencies, 'mapped')
@@ -125,16 +133,13 @@ class ResCompany(models.Model):
         )
         if 'USD' not in available_currency_names:
             raise UserError(_("USD is not available in the selected currencies."))
-        if self.currency_id.name != 'ARS':
+        if any(company_record.currency_id.name != 'ARS' for company_record in self):
             raise UserError(_("This provider is intended for ARS-based companies."))
-
-        icp = self.env['ir.config_parameter'].sudo()
-        source = icp.get_param('dolarapi.com.data.source', 'oficial')  # oficial | mayorista | bolsa
-
-        rate_data = self.fetch_dolarapi_rate(source=source)
+        config_parameters = self.env['ir.config_parameter'].sudo()
+        data_source = config_parameters.get_param('dolarapi.com.data.source', 'oficial')
+        rate_data = self.fetch_dolarapi_rate(source=data_source)
         ars_per_usd = rate_data['venta']
-
-        result = {'ARS': (1.0, today)}
-        # USD rate expressed vs ARS base (consistent with other providers using inverse convention)
-        result['USD'] = (1.0 / ars_per_usd, today)
-        return result
+        return {
+            'ARS': (1.0, today_date),
+            'USD': (1.0 / ars_per_usd, today_date),
+        }
